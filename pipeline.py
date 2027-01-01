@@ -7,6 +7,7 @@ entire folder. Skips books whose epub already exists (use --force to override).
 Usage:
     python pipeline.py books/mybook.pdf
     python pipeline.py books/                  # all PDFs in folder
+    python pipeline.py books/ --recursive      # mirror subfolders in output/
     python pipeline.py books/ --force          # reprocess even if epub exists
     python pipeline.py books/ --batch-size 4   # lower if you get OOM errors
 """
@@ -22,12 +23,14 @@ from pathlib import Path
 from config import BOOKS_DIR, OUTPUT_DIR
 
 
-def run(pdf_path: Path, batch_size: int = 8, force: bool = False) -> bool:
+def run(pdf_path: Path, batch_size: int = 8, force: bool = False,
+        *, book_name: str | None = None) -> bool:
     """
     Run the full pipeline for one PDF.
     Returns True on success, False on failure.
     """
-    book_name = pdf_path.stem
+    # Use the same relative key for the EPUB and every per-page cache.
+    book_name = book_name or pdf_path.stem
     epub_path = OUTPUT_DIR / f"{book_name}.epub"
 
     if epub_path.exists() and not force:
@@ -36,7 +39,7 @@ def run(pdf_path: Path, batch_size: int = 8, force: bool = False) -> bool:
         return True
 
     print(f"\n{'='*60}")
-    print(f"  Processing: {pdf_path.name}")
+    print(f"  Processing: {book_name}{pdf_path.suffix}")
     print(f"{'='*60}")
 
     t0 = time.perf_counter()
@@ -44,7 +47,7 @@ def run(pdf_path: Path, batch_size: int = 8, force: bool = False) -> bool:
     try:
         # ── Module 01: Render pages ────────────────────────────────────────
         from module_01_renderer import render_pdf
-        render_pdf(pdf_path)
+        render_pdf(pdf_path, book_name=book_name)
 
         # ── Module 02: Layout detection ────────────────────────────────────
         from module_02_layout import detect_layout
@@ -86,6 +89,11 @@ def main() -> None:
         help="Pages per surya batch (default: 8). Lower if you get out-of-memory errors.",
     )
     parser.add_argument(
+        "--recursive",
+        action="store_true",
+        help="Search subfolders for PDFs and mirror their paths under output/.",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Reprocess even if the epub already exists.",
@@ -107,12 +115,15 @@ def main() -> None:
             sys.exit(1)
 
     if target.is_dir():
-        pdfs = sorted(target.glob("*.pdf"))
+        root = target
+        entries = target.rglob("*") if args.recursive else target.glob("*.pdf")
+        pdfs = sorted(p for p in entries if p.suffix.lower() == ".pdf" and p.is_file())
         if not pdfs:
             print(f"No PDF files found in '{target}'.")
             sys.exit(1)
         print(f"Found {len(pdfs)} PDF(s) in '{target}'")
     elif target.suffix.lower() == ".pdf":
+        root = target.parent
         pdfs = [target]
     else:
         print(f"Expected a .pdf file or a folder. Got: {target}")
@@ -122,8 +133,10 @@ def main() -> None:
     overall_start = time.perf_counter()
 
     for pdf in pdfs:
-        success = run(pdf, batch_size=args.batch_size, force=args.force)
-        results[pdf.name] = "✓" if success else "✗ FAILED"
+        relative = pdf.relative_to(root)
+        success = run(pdf, batch_size=args.batch_size, force=args.force,
+                      book_name=relative.with_suffix("").as_posix())
+        results[relative.as_posix()] = "✓" if success else "✗ FAILED"
 
     total_elapsed = time.perf_counter() - overall_start
 

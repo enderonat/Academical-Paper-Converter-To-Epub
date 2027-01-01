@@ -41,8 +41,8 @@ def build_epub(book_name: str) -> Path:
     Returns the path to the written epub file.
     """
     manifest   = load_extraction_manifest(book_name)
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out_path   = OUTPUT_DIR / f"{book_name}.epub"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
 
     print(f"\n[Module 04] Building epub for '{book_name}'")
     print(f"  Pages     : {manifest['page_count']}")
@@ -51,9 +51,10 @@ def build_epub(book_name: str) -> Path:
     book = epub.EpubBook()
     book.set_identifier(f"pdf2epub_{book_name}")
 
-    # Prefer a detected "Title" region for the EPUB title; fall back to filename
+    # Keep the folder path out of the display title and chapter headings.
+    filename = Path(book_name).name
     detected_title = _find_document_title(manifest)
-    book.set_title(detected_title or book_name)
+    book.set_title(detected_title or filename)
     book.set_language("en")
 
     # Add shared CSS
@@ -75,7 +76,7 @@ def build_epub(book_name: str) -> Path:
     # Populated during chapter rendering: {fn_num → first chap filename}
     fn_first_ref: dict[int, str] = {}
 
-    chapters_data = _split_into_chapters(all_regions, book_name)
+    chapters_data = _split_into_chapters(all_regions, filename)
 
     print(f"  Chapters  : {len(chapters_data)}")
     if fn_defs:
