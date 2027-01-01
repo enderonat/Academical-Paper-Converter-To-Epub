@@ -71,7 +71,18 @@ docker compose run --rm pdf2epub mypaper --force
 
 # Lower memory use if a run gets killed (fewer pages processed at once)
 docker compose run --rm pdf2epub mypaper --batch-size 4
+
+# Convert books/ and its subfolders, keeping the same structure under output/
+docker compose run --rm pdf2epub books/ --recursive
+
+# If your PDFs already live in output/, put each EPUB beside its PDF
+docker compose run --rm pdf2epub output/ --recursive
 ```
+
+For example, `books/Physics/2025/paper.pdf` becomes `output/Physics/2025/paper.epub`.
+The cache under `data/` follows the same layout, so papers with the same name
+in different folders stay separate. Without `--recursive`, only files directly
+in the selected folder are converted.
 
 ### A few Docker terms, in plain English
 
@@ -100,6 +111,7 @@ If you'd rather run it natively, you'll need Python 3.11 and the pinned dependen
 pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.lock.txt
 python pipeline.py mypaper
+python pipeline.py books/ --recursive
 ```
 
 Note that one dependency (`surya-ocr`) is intentionally pinned to `0.6.0`; newer releases change the API the pipeline is built around.

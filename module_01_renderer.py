@@ -28,9 +28,10 @@ from config import DATA_DIR, PAGES_SUBDIR, RENDER_DPI
 
 # ── Public API ─────────────────────────────────────────────────────────────────
 
-def render_pdf(pdf_path: Path) -> dict:
+def render_pdf(pdf_path: Path, *, book_name: str | None = None) -> dict:
     """
     Render every page of *pdf_path* to PNG images.
+    A recursive run supplies the relative book name to isolate page caches.
 
     Returns a manifest dict (also written to disk):
     {
@@ -56,7 +57,7 @@ def render_pdf(pdf_path: Path) -> dict:
     if not pdf_path.exists():
         raise FileNotFoundError(f"PDF not found: {pdf_path}")
 
-    book_name  = pdf_path.stem
+    book_name  = book_name or pdf_path.stem
     pages_dir  = DATA_DIR / book_name / PAGES_SUBDIR
     pages_dir.mkdir(parents=True, exist_ok=True)
 
